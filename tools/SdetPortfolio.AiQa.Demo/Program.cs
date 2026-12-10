@@ -1,5 +1,6 @@
 ﻿using SdetPortfolio.AiQa;
 using SdetPortfolio.AiQa.Evaluation;
+using System.Net;
 
 var apiKey = Environment.GetEnvironmentVariable("GROQ_API_KEY");
 
@@ -33,13 +34,38 @@ var evaluationService = new FaithfulnessEvaluationService(
     faithfulnessEvaluator,
     decisionEvaluator);
 
-const string userStory = """
-As a user, I want to create an account
-so that I can access the application.
+Console.WriteLine("Enter the User Story:");
+Console.WriteLine("(Press Enter twice to finish)");
 
-The password must contain at least 12 characters.
-The email address must have a valid format.
-""";
+var lines = new List<string>();
+var emptyLines = 0;
+
+while (true)
+{
+    var line = Console.ReadLine();
+
+    if (string.IsNullOrEmpty(line))
+    {
+        emptyLines++;
+
+        if (emptyLines == 2)
+            break;
+    }
+    else
+    {
+        emptyLines = 0;
+    }
+
+    lines.Add(line);
+}
+
+var userStory = string.Join(Environment.NewLine, lines).Trim();
+
+if (string.IsNullOrWhiteSpace(userStory))
+{
+    Console.WriteLine("User Story cannot be empty.");
+    return;
+}
 
 Console.WriteLine("Generating test cases with AI...");
 
@@ -64,9 +90,24 @@ foreach (var testCase in testCases)
 
     Console.WriteLine("\nEvaluating test faithfulness...");
 
+try
+{
     var report = await evaluationService.EvaluateAsync(
         userStory,
         generatedTest);
+
+    Console.WriteLine($"Faithful: {report.IsFaithful}");
+    Console.WriteLine($"Confidence: {report.Confidence}");
+    Console.WriteLine($"Decision: {report.Decision}");
+    Console.WriteLine($"Reason: {report.Reason}");
+}
+catch (HttpRequestException ex)
+    when (ex.StatusCode == HttpStatusCode.TooManyRequests)
+{
+    Console.WriteLine("Faithful: Not evaluated");
+    Console.WriteLine("Decision: REVIEW");
+    Console.WriteLine("Reason: Groq API rate limit exceeded.");
+}
 
     Console.WriteLine($"Faithful: {report.IsFaithful}");
     Console.WriteLine($"Confidence: {report.Confidence}");
