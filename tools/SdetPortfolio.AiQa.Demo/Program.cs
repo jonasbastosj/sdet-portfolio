@@ -1,6 +1,6 @@
-﻿using SdetPortfolio.AiQa;
+﻿using System.Net;
+using SdetPortfolio.AiQa;
 using SdetPortfolio.AiQa.Evaluation;
-using System.Net;
 
 var apiKey = Environment.GetEnvironmentVariable("GROQ_API_KEY");
 
@@ -34,11 +34,12 @@ var evaluationService = new FaithfulnessEvaluationService(
     faithfulnessEvaluator,
     decisionEvaluator);
 
+// Recebe a User Story pelo terminal
 Console.WriteLine("Enter the User Story:");
 Console.WriteLine("(Press Enter twice to finish)");
 
 var lines = new List<string>();
-var emptyLines = 0;
+var consecutiveEmptyLines = 0;
 
 while (true)
 {
@@ -46,17 +47,18 @@ while (true)
 
     if (string.IsNullOrEmpty(line))
     {
-        emptyLines++;
+        consecutiveEmptyLines++;
 
-        if (emptyLines == 2)
+        if (consecutiveEmptyLines == 2)
+        {
             break;
+        }
     }
     else
     {
-        emptyLines = 0;
+        consecutiveEmptyLines = 0;
+        lines.Add(line);
     }
-
-    lines.Add(line);
 }
 
 var userStory = string.Join(Environment.NewLine, lines).Trim();
@@ -67,7 +69,7 @@ if (string.IsNullOrWhiteSpace(userStory))
     return;
 }
 
-Console.WriteLine("Generating test cases with AI...");
+Console.WriteLine("\nGenerating test cases with AI...");
 
 var testCases = await generator.GenerateAsync(userStory);
 
@@ -90,29 +92,24 @@ foreach (var testCase in testCases)
 
     Console.WriteLine("\nEvaluating test faithfulness...");
 
-try
-{
-    var report = await evaluationService.EvaluateAsync(
-        userStory,
-        generatedTest);
+    try
+    {
+        var report = await evaluationService.EvaluateAsync(
+            userStory,
+            generatedTest);
 
-    Console.WriteLine($"Faithful: {report.IsFaithful}");
-    Console.WriteLine($"Confidence: {report.Confidence}");
-    Console.WriteLine($"Decision: {report.Decision}");
-    Console.WriteLine($"Reason: {report.Reason}");
-}
-catch (HttpRequestException ex)
-    when (ex.StatusCode == HttpStatusCode.TooManyRequests)
-{
-    Console.WriteLine("Faithful: Not evaluated");
-    Console.WriteLine("Decision: REVIEW");
-    Console.WriteLine("Reason: Groq API rate limit exceeded.");
-}
-
-    Console.WriteLine($"Faithful: {report.IsFaithful}");
-    Console.WriteLine($"Confidence: {report.Confidence}");
-    Console.WriteLine($"Decision: {report.Decision}");
-    Console.WriteLine($"Reason: {report.Reason}");
+        Console.WriteLine($"Faithful: {report.IsFaithful}");
+        Console.WriteLine($"Confidence: {report.Confidence}");
+        Console.WriteLine($"Decision: {report.Decision}");
+        Console.WriteLine($"Reason: {report.Reason}");
+    }
+    catch (HttpRequestException ex)
+        when (ex.StatusCode == HttpStatusCode.TooManyRequests)
+    {
+        Console.WriteLine("Faithful: Not evaluated");
+        Console.WriteLine("Decision: REVIEW");
+        Console.WriteLine("Reason: Groq API rate limit exceeded. Try again later.");
+    }
 }
 
 Console.WriteLine("\nAI QUALITY EVALUATION COMPLETED.");
